@@ -1,9 +1,11 @@
 # Attribution
 
-BES Showcase adapts [cl-tpg](https://github.com/bmcnns/cl-tpg) by Bryce MacInnis.
-The applicable GNU General Public License version 3 is included in [LICENSE](LICENSE).
+BES builds on [cl-tpg](https://github.com/bmcnns/cl-tpg) by Bryce MacInnis.
+See [LICENSE](LICENSE) for the GNU General Public License, version 3.
 
-Changes dated 2026-12-27 include a reduced instruction interface, stateless bidding,
-optional traversal tracing, immutable reference targets and a compact mutation driver.
-The example trainer, six-bit multiplexer, online adapter, browser replay and tests
-are specific to this distribution. The preview shows a locally generated multiplexer run.
+The public distribution dated 2026-12-27 includes changes to the training
+pipeline, selection and mutation, environment adapters, action resolution,
+checkpoint handling, evaluation tools, project management and visualization.
+The optional Cardiff schedule follows the action ordering documented in the
+[public PPO agent](https://github.com/john-cardiff/-cyborg-cage-2/blob/main/Agents/PPOAgent.py).
+Third-party environments and their dependencies are supplied separately.

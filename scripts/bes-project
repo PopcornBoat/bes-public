@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ $# -eq 0 ]]; then
+  exec emacs -Q -l "$repo/emacs/tpg.el" --eval '(bes-trainer)'
+fi
+exec python3 -B "$repo/scripts/bes_project.py" "$@"

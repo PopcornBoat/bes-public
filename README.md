@@ -1,87 +1,120 @@
-# BES Showcase
+# BES · Multi-Stage TPG Trainer
 
-**Evolve small programs, then follow a decision from input to action.** This edition
-of BES demonstrates Tangled Program Graphs (TPG) with a Common Lisp engine,
-a Python environment adapter and a local interactive viewer.
+BES evolves **Tangled Program Graphs** for discrete decision problems.
+Train from a dataset or environment rewards, distribute a population across islands,
+inspect the best graph during training and evaluate a pruned copy.
 
-[Quick start](#quick-start) · [Online training](#online-training) · [Inside a decision](#inside-a-decision) · [Source guide](#source-guide)
+[Project guide](docs/project-trainer.md) · [Parent selection](docs/adaptive-rank-islands.md) · [Action exploration](docs/action-temperature.md) · [CAGE2 and optimization](docs/cage2.md)
 
-![A six-bit multiplexer example showing the input, learning curve and actual bids along the winning path](docs/multiplexer.png)
-
-*Example from the built-in toy task. The viewer is generated from a fresh run. All 64 cases are training cases.*
-
-## Quick start
-
-Use Linux or WSL with SBCL 2.2+ and Python 3.10+. On Ubuntu, install the tools with
-`sudo apt install sbcl python3 make`. No downloads or external services are needed during the demo.
-
-```sh
-make test
-python3 demo.py
+```mermaid
+flowchart LR
+    Data[Labelled data] --> Offline[Offline]
+    Offline --> D[DAgger]
+    D --> O[Online evolution]
+    Env[Gymnasium or custom environment] --> O
+    O --> G[Best policy graph]
+    G --> E[Optional bundle optimization]
+    E --> P[Prune a copy]
+    G --> P
+    P --> V[Evaluate and compare]
 ```
 
-Open **`runs/replay.html`** locally after training.
-Choose **Longest path**, then flip a blue address bit. Watch which learner wins,
-whether its target is another team, and where the path ends. The two address bits
-select one of four data bits. A correct decision returns the selected bit.
+Each learner runs a register program and bids for control within a team. The winning
+learner selects an action or redirects execution to another team. A shared subgraph
+can serve multiple routes. The CAGE2 adapter also supports ranked semantic proposals
+and a stateful Controller that resolves them into concrete actions.
 
-```sh
-python3 demo.py --seed 7 --population 64 --generations 50 --output runs/second.html
-```
+## Install
 
-The viewer contains the bids collected for all 64 inputs by the final graph.
-Changing the input selects the matching trace. It works offline and contains no
-network calls. The counters cover the entire reachable graph, while the path
-lists only the teams visited for the current input.
+Use Linux or WSL, Python 3.11 or newer, SBCL, and a Quicklisp installation.
+The core system is defined in [cl-tpg.asd](cl-tpg.asd). Install its Lisp dependencies
+once. Adjust the Quicklisp path if necessary.
 
-## Online training
-
-For a sequential example, install Gymnasium into a virtual environment.
-
-```sh
+```bash
+sudo apt install sbcl python3-venv git util-linux emacs graphviz tmux
 python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install "gymnasium>=1,<2"
-python cartpole.py --generations 10 --population 24 --episodes 2
+source .venv/bin/activate
+python -m pip install numpy gymnasium
+sbcl --no-userinit --non-interactive --load "$HOME/quicklisp/setup.lisp" \
+  --eval '(ql:quickload (list :usocket :alexandria :bordeaux-threads :lparallel :py4cl2))'
+bash scripts/bes-doctor
 ```
 
-Python owns CartPole-v1. A persistent SBCL process evolves the population
-and returns one discrete action per observation. Within a generation, every
-candidate starts from the same set of episode seeds. These seeds change in
-the next generation. The terminal shows training returns and graph sizes.
-This example ends after the requested generations and keeps models in memory.
+For nonstandard installations, set `BES_ASDF_DEPENDENCIES` to the directory tree
+containing the Lisp dependencies and `BES_PYTHON_VENV` to the virtual environment.
+Use a fresh shell without an unrelated `CL_SOURCE_REGISTRY`. The optional CAGE
+environments require separately installed simulators and registration modules.
 
-## Inside a decision
+## Open the trainer
 
-1. Every learner in the current team runs a small register program. Registers start at zero.
-2. Register zero supplies the bid. The highest bid wins, with ties resolved by learner order.
-3. A winner either returns a discrete action or routes the same observation to another team.
-4. Several paths can reuse one team. Mutation edits cloned roots and leaves shared targets intact.
+```bash
+bash scripts/bes-project
+```
 
-The example trainer keeps the top quarter of the population and fills the other
-slots with mutated children. It can edit instructions, perturb constants,
-change team membership and redirect actions. This compact trainer uses
-single-winner routing and discrete actions. It ships without pretrained policies,
-external datasets or benchmark claims.
+In Emacs, use **C-c C-c** to open the project menu. Choose a parent directory,
+project name and agent names. Select a stage, set the environment and resources,
+then start training. The trainer checks the pipeline with a short startup run
+before launching the requested work. The same operations are available from the CLI.
 
-## Source guide
+### Train directly on CartPole
 
-| Component | Entry point |
+```bash
+source .venv/bin/activate
+bash scripts/bes-project new "$HOME/bes-projects" balance --agent cartpole
+project="$HOME/bes-projects/balance"
+bash scripts/bes-project train "$project" --stage online --agent cartpole \
+  --backend gymnasium --environment CartPole-v1 --python "$VIRTUAL_ENV/bin/python" \
+  --obs 4 --actions 2 --cpus 1 --islands 1 --population 32 --generations 50
+```
+
+In a second terminal, open the printed local URL.
+
+```bash
+bash scripts/bes-project dashboard "$HOME/bes-projects/balance"
+```
+
+The [dashboard](scripts/bes_dashboard.py) reads island fitness, promotion events,
+population structure and selection telemetry. It refreshes the graph when a new best
+is saved. The project owns its datasets, logs, checkpoints and metrics. Resume
+starts a new population from saved best graphs. It does not reconstruct an
+interrupted population or its random streams.
+
+### Train from observations and labels
+
+```bash
+bash scripts/bes-project new "$HOME/bes-projects" logic --agent xor
+project="$HOME/bes-projects/logic"
+printf '%s\n' '(((0 0) 0 0 nil nil) ((0 1) 1 0 nil nil) ((1 0) 1 0 nil nil) ((1 1) 0 0 t nil))' > "$project/datasets/xor/train.lisp"
+bash scripts/bes-project train "$project" --stage offline --agent xor \
+  --dataset "$project/datasets/xor/train.lisp" --obs 2 --actions 2 \
+  --cpus 1 --islands 1 --population 16 --generations 10
+```
+
+Each row has an observation list, an action, a reward, a termination flag and a
+truncation flag. See [dataset.lisp](dataset.lisp) for the semantic stream format.
+
+## System map
+
+| Component | Implementation |
 | --- | --- |
-| Register machine | [Instruction encoding](src/instruction.lisp) · [Interpreter](src/program.lisp) |
-| Bids and routing | [Learner](src/learner.lisp) · [Graph traversal](src/team.lisp) |
-| Evolution | [Parameters](src/config.lisp) · [Mutation](src/mutation.lisp) · [Generation loop](src/evolve.lisp) |
-| Examples | [Multiplexer](examples/mux.lisp) · [Online interface](examples/online.lisp) · [CartPole](cartpole.py) |
-| Visualization | [Trace collector](demo.py) · [Viewer](web/replay.html) |
+| Bid programs and routing | [Instructions](instruction.lisp), [programs](program.lisp), [learners](learner.lisp), [teams](team.lisp) |
+| Search | [Evolution loop](main.lisp), [mutation](mutation.lisp), [migration](migration.lisp), [selection](rank-selection.lisp) |
+| Imitation and DAgger | [Teacher](teacher.lisp), [evaluation](official-guided.lisp), [admission](official-admission.lisp) |
+| Online learning | [Gym interface](gym.lisp), [action exploration](action-temperature.lisp), [specialist generation](active-specialist-online.lisp) |
+| Policy execution | [Actions](action.lisp), [Controller](controller.lisp), [checkpoint I/O](checkpoint.lisp) |
+| Post-training | [Extreme optimization](scripts/bes_extreme/search.py), [route compilation](scripts/tpg_compilation/compile.py), [effective code](effective-code.lisp), [empirical pruning](scripts/tpg_research/empirical_prune.py) |
+| Operator tools | [Emacs](emacs/tpg-project.el), [project manager](scripts/bes_project.py), [graph analysis](scripts/tpg_research/visualize_tpg.py) |
 
-To add a task in Lisp, load `load.lisp` in a fresh SBCL process. Pass a function
-of `(team generation)` to `cl-tpg:evolve` and set `:observations` and `:actions`.
-The function must return a scalar fitness to maximize. Call
-`cl-tpg:execute-team` with a simple double-float vector of the configured length.
-Its result is a zero-based action ID.
+## Tests and distribution
 
-## Distribution
+```bash
+bash scripts/bes-test --core
+BES_TEST_PYTHON="$VIRTUAL_ENV/bin/python" python -m unittest discover -s tests
+python -m unittest discover -s scripts/tpg_research
+```
 
-Run `make audit` from a Git checkout after staging changes to check the release
-file list. Review diffs and history as well. Local output is ignored by default.
-See [NOTICE.md](NOTICE.md) for attribution and [LICENSE](LICENSE) for GPLv3.
+The last suite enables its Lisp integration case when `CL_SOURCE_REGISTRY` is set
+to the current source and dependencies. Use trusted project inputs and bundles.
+Keep runtime files outside this checkout. The repository distributes the trainer,
+tests and tools. Supply your own datasets, simulator installations, graphs,
+and evaluation records. See [NOTICE](NOTICE.md) and [GPLv3](LICENSE).

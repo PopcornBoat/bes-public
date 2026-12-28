@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Local checks only. No Git remote, simulator or user checkpoint is required.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+cd "$repo"
+python="${BES_PYTHON_VENV:-${VIRTUAL_ENV:-$repo/.venv}}/bin/python"
+deps="${BES_ASDF_DEPENDENCIES:-$HOME/quicklisp/dists}"
+for tool in sbcl taskset python3; do
+  command -v "$tool" || { echo "Missing $tool" >&2; exit 1; }
+done
+for tool in emacs dot tmux; do
+  command -v "$tool" || echo "Optional tool unavailable: $tool"
+done
+python3 -c 'import sys; assert sys.version_info >= (3,11), sys.version'
+[[ -x "$python" ]] || { echo "Set BES_PYTHON_VENV to a Python environment" >&2; exit 1; }
+"$python" -c 'import gymnasium, numpy; print("Gymnasium", gymnasium.__version__)'
+export BES_PROJECT_PYTHON="$python"
+export CL_SOURCE_REGISTRY="(:source-registry (:directory \"$repo/\") (:tree \"$deps/\") :ignore-inherited-configuration)"
+sbcl --noinform --non-interactive --eval '(require :asdf)' \
+  --eval '(asdf:load-system :cl-tpg)' \
+  --eval '(assert (equal (truename "cl-tpg.asd") (truename (asdf:system-source-file :cl-tpg))))'
+echo "BES trainer and Gymnasium dependencies available."

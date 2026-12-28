@@ -1,15 +1,16 @@
 PYTHON ?= python3
+.PHONY: trainer doctor test audit
 
-.PHONY: demo test online audit
-demo:
-	$(PYTHON) demo.py
+trainer:
+	bash scripts/bes-project
 
-online:
-	$(PYTHON) cartpole.py
+doctor:
+	bash scripts/bes-doctor
 
 test:
-	sbcl --noinform --no-sysinit --no-userinit --script tests/core.lisp
-	$(PYTHON) -m unittest discover -s tests -v
+	bash scripts/bes-test --core
+	$(PYTHON) -m unittest discover -s tests
+	$(PYTHON) -m unittest discover -s scripts/tpg_research
 
 audit:
 	$(PYTHON) tools/check_export.py

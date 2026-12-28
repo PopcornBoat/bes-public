@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BES training dashboard</title>
+<link rel="stylesheet" href="dashboard.css">
+<script src="dashboard.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap top">
+    <div><p class="brand">BES TRAINER</p><h1 id="project">Training dashboard</h1></div>
+    <label class="toggle"><input type="checkbox" id="live" checked> Live refresh</label>
+  </div>
+</header>
+<main class="wrap">
+  <nav aria-label="Dashboard sections"><a href="#training">Training</a><a href="#best-structure">Best structure</a><a href="#evaluation">Evaluation</a><a href="#reports">Benchmark reports</a></nav>
+  <p id="connection" role="status"></p>
+  <section id="training">
+    <div class="section-head"><h2>Training</h2><span id="run-status" class="state"></span></div>
+    <div class="controls">
+      <label>Agent<select id="agent"></select></label>
+      <label>Stage<select id="stage"></select></label>
+      <label class="wide">Run<select id="run"></select></label>
+      <label>Island<select id="island"></select></label>
+      <label>Horizontal axis<select id="axis"><option value="generation">Generation</option><option value="lisp_universal_time">Elapsed time</option></select></label>
+    </div>
+    <p id="run-details"></p>
+    <div id="summary" class="summary"></div>
+    <div class="chart-grid">
+      <article><h3>Population fitness</h3><div id="fitness-choices" class="choices"></div><div id="fitness" class="chart"></div></article>
+      <article><h3>Historical best</h3><p id="historical-note"></p><div id="historical" class="chart"></div></article>
+      <article id="complexity-card" hidden><div class="section-head"><h3>Population structure</h3><label><span class="sr-only">Structure metric</span><select id="complexity"><option value="team_count">Teams</option><option value="learner_count">Learners</option><option value="instruction_count">Instructions</option></select></label></div><div id="complexity-plot" class="chart"></div></article>
+      <article id="promotion-card" hidden><h3>Accepted promotion totals</h3><p>Recorded final-stage evaluation totals</p><div id="promotion" class="chart"></div></article>
+    </div>
+    <article id="action-card" hidden>
+      <div class="section-head"><h3>Action exploration · paired rollouts</h3>
+        <label>Metric <select id="action-metric" aria-label="Action exploration metric"></select></label>
+      </div>
+      <p id="action-note"></p>
+      <div id="action-plot" class="chart"></div>
+      <div id="action-summary" class="summary"></div>
+      <p>Counts are cumulative. A positive trial changes one decision. A replay requires a greedy graph with the same first change and positive return on that seed. Only official promotion changes the saved best.</p>
+    </article>
+    <article id="rank-card" hidden>
+      <div class="section-head"><h3>Parent selection</h3>
+        <label>Metric <select id="rank-metric" aria-label="Selection metric"></select></label>
+      </div>
+      <p id="rank-note"></p><div id="rank-plot" class="chart"></div>
+      <div id="rank-summary" class="summary"></div>
+    </article>
+    <div id="downloads" class="links"></div>
+    <p id="window-note"></p>
+    <article id="best-structure" hidden>
+      <div class="section-head">
+        <h3>Best policy structure</h3>
+        <label>Island<select id="graph-island"></select></label>
+      </div>
+      <p id="graph-note" role="status"></p>
+      <div id="graph-content" hidden>
+        <div class="links">
+          <label class="choices">Zoom <input id="graph-zoom" type="range" min="1" max="20" step=".25" value="1"></label>
+          <a id="graph-open" target="_blank" rel="noopener">Open SVG</a>
+          <a id="graph-json" download="best-structure.json">Structure JSON</a>
+        </div>
+        <div class="graph-window"><img id="graph-image" alt="Stored graph of the published best policy"></div>
+        <div class="legend graph-legend"><span><i class="legend-root"></i> Root</span><span><i class="legend-team"></i> Team</span><span><i class="legend-learner"></i> Learner</span><span><i class="legend-action"></i> Atomic action</span></div>
+      </div>
+    </article>
+  </section>
+  <section id="evaluation">
+    <div class="section-head"><h2>Completed evaluations</h2></div>
+    <div class="controls">
+      <label class="wide">Evaluation<select id="evaluations"></select></label>
+      <label>Opponent and horizon<select id="cell"></select></label>
+    </div>
+    <p id="evaluation-note"></p>
+    <div id="evaluation-data" hidden>
+      <div class="chart-grid">
+        <article><h3>Cell mean returns</h3><div id="cell-scores" class="chart"></div></article>
+        <article><h3>Episode return distribution</h3><div id="distribution" class="chart"></div><p id="tail"></p></article>
+      </div>
+      <div id="action-charts" class="chart-grid">
+        <article><h3>Winning semantic proposals</h3><div id="proposals" class="chart"></div></article>
+        <article><h3>Controller-resolved semantics</h3><div id="effective" class="chart"></div></article>
+        <article><h3>Executed concrete actions</h3><div id="concrete" class="chart"></div></article>
+      </div>
+      <div id="evaluation-downloads" class="links"></div>
+    </div>
+  </section>
+  <section id="reports">
+    <h2>Benchmark reports</h2>
+    <div id="report-list"></div>
+  </section>
+</main>
+</body>
+</html>

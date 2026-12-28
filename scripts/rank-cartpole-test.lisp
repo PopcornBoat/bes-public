@@ -1,0 +1,27 @@
+;; Post-training island choice and independent holdout, never read by training.
+(require :asdf)
+(asdf:load-system :cl-tpg)
+(in-package :cl-tpg)
+(destructuring-bind (output seed n-choice n-test &rest paths) (uiop:command-line-arguments)
+  (let ((*cached-island-id* 0) (*num-observations* 4) (*num-actions* 2)
+        (*current-gym-environment-name* "CartPole-v1")
+        (*current-search-mode* :online)
+        (base (* 1000 (mod (parse-integer seed) 100000)))
+        (winner nil) (score nil))
+    (unwind-protect
+         (with-open-file (o output :direction :output :if-exists :error :if-does-not-exist :create)
+           (write-line "stage,island,seed,return,steps" o)
+           (flet ((run (file island stage n offset)
+                    (let ((team (load-best-team file)))
+                      (/ (loop for j below n for episode = (+ base offset j)
+                               for cl-gym::*selection-step-counter* = (list 0)
+                               for r = (cl-gym:rollout team "CartPole-v1" episode)
+                               do (format o "~A,~D,~D,~,4F,~D~%" stage island episode r
+                                          (car cl-gym::*selection-step-counter*))
+                               sum r) n))))
+             (loop for path in paths for i from 0
+                   for mean = (run path i "choice" (parse-integer n-choice) 1100000000)
+                   when (or (not score) (> mean score))
+                     do (setf winner i score mean))
+             (run (nth winner paths) winner "holdout" (parse-integer n-test) 1500000000)))
+      (ignore-errors (py4cl2:pystop)))))
