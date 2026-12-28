@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>BES · Decision explorer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f4;color:#142f38;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:30px 4%}
+header,nav,.row,.stats,.bits{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header,.row,nav,.stats{justify-content:space-between}
+header{border-bottom:1px solid #c7d5d7;padding-bottom:16px}
+.logo{font:bold 21px monospace;letter-spacing:2px}
+small,label,.eyebrow{color:#526970;font-size:13px}
+.eyebrow{font:600 12px monospace;letter-spacing:1.5px;text-transform:uppercase}
+h1{font:500 clamp(36px,4.4vw,58px)/1.1 Georgia,serif;letter-spacing:-1.4px;margin:30px 0 8px}
+h2{font-size:19px;letter-spacing:-.3px;margin:0}
+p{margin:6px 0 18px;color:#526970}
+section{padding:22px;border-radius:14px;background:white;border:1px solid #d6e0df;min-width:0}
+.grid{display:grid;grid-template-columns: 1fr 1.28fr;gap:18px;align-items:start}
+.stats{margin-bottom:18px;padding:17px 24px;background:#102f38;color:#fff}
+.stats small{color:#b6ced2;display:block}
+.stats strong{font:500 26px/1.4 monospace}
+button{font:inherit;cursor:pointer;border:1px solid #b6c7c9;background:#fff;color:inherit;border-radius:7px;padding:5px 11px}
+button:hover{background:#e3f4f1}
+.bits{margin:16px 0 22px;gap:7px}
+.bits button{padding:8px 10px;min-width:36px;font:bold 20px monospace}
+.bits small{display:block;font:12px monospace;margin-bottom:5px}
+.bits button:nth-child(2){margin-right:9px}
+.bits .address{background:#e3ebfc;color:#234d99;border-color:#b2c7ef}
+.bits .picked{background:#00745e;color:white;border-color:#00745e}
+.picked small{color:white}
+#status{padding:9px 12px;background:#e3f4ee;color:#00624e;border-radius:6px;margin-bottom:18px}
+#status.miss{background:#fff0da;color:#904317}
+hr{border:0;border-top:1px solid #dde5e4;margin:20px 0}
+#curve{width:100%;display:block;margin-top:14px}
+.team{margin:20px 0 0}
+.bid{display:grid;grid-template-columns:1fr 1.1fr 1.1fr;gap:6px;padding:7px 9px;font:13px/1.5 monospace;border-bottom:1px solid #eef2f2}
+.bid span:nth-child(2){text-align:right}
+.bid span:last-child{text-align:right}
+.winner{background:#d8f5e9;color:#005a4e;font-weight:bold;border-radius:5px}
+footer{padding:18px 0;color:#526970;font-size:13px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}main{padding:16px}section{padding:15px}.bits{gap:4px}}
+</style>
+<main>
+<header><div class="logo">BES <span style="color:#00816d">/</span> SHOWCASE</div>
+<span class="eyebrow" id="metadata"></span></header>
+<h1>Follow the winning bid</h1>
+<p>Explore a Tangled Program Graph trained on the six-bit multiplexer. Flip a bit to inspect a different decision.</p>
+<section id="stats" class="stats"></section>
+<div class="grid">
+<section>
+<div class="row"><h2>Input</h2><small id="case"></small></div>
+<p>The two blue bits select a data bit. Its value is the target output.</p>
+<div id="bits" class="bits"></div>
+<div id="status" role="status"></div>
+<nav><button id="prev">← Prev</button><button id="next">Next →</button><button id="deep">Longest path</button></nav>
+<hr>
+<h2>Learning curve</h2>
+<small>Correct answers across all 64 training cases</small>
+<svg id="curve" viewBox="0 0 360 175" role="img" aria-label="Best and mean training score by generation"></svg>
+<div class="row"><small><b style="color:#00745e">━ Best</b> &nbsp; <b style="color:#526eb4">┅ Mean</b></small><small>Generation</small></div>
+</section>
+<section>
+<div class="row"><h2>Decision path</h2><small id="hops"></small></div>
+<small>Each team selects its highest bid. Green marks the winner. Read from top to bottom.</small>
+<div id="path"></div>
+</section>
+</div>
+<footer>Team and learner counts cover the reachable graph. The path shows only visited teams. Values are rounded for display. The first learner wins exact ties.</footer>
+</main>
+<script>
+const run=/*RUN_DATA*/null;
+const el=id=>document.getElementById(id);
+const last=run.history.at(-1), total=run.history.length;
+el("metadata").textContent="Seed "+run.seed+"  /  "+run.population+" roots  /  "+total+" generations";
+el("stats").innerHTML=[["Correct",last[1]+" / 64"],["Teams",last[3]],["Learners",last[4]],["Instructions",last[5]]]
+.map(([name,value])=>"<div><small>"+name+"</small><strong>"+value+"</strong></div>").join("");
+const x=i=>29+315*i/Math.max(total-1,1), y=v=>146-v*2;
+let svg="";
+for(const v of [0,16,32,48,64]){
+  svg+='<path d="M29 '+y(v)+'h315" stroke="#dbe4e5"/><text x="2" y="'+(y(v)+4)+'">'+v+'</text>';
+}
+for(const col of [2,1]){
+  const points=run.history.map((r,i)=>x(i)+","+y(r[col])).join(" ");
+  svg+='<polyline points="'+points+'" fill="none" stroke="'+(col===1?"#00745e":"#526eb4")+'" stroke-width="2.4" stroke-dasharray="'+(col===1?"none":"5 3")+'"/>';
+  svg+='<circle cx="'+x(total-1)+'" cy="'+y(last[col])+'" r="3" fill="'+(col===1?"#00745e":"#526eb4")+'"/>';
+}
+el("curve").innerHTML='<g font-size="11" fill="#526970">'+svg+'<text x="29" y="168">1</text><text x="344" text-anchor="end" y="168">'+total+'</text></g>';
+let current=0;
+const deepest=run.cases.reduce((a,c,i)=>c.path.length>run.cases[a].path.length?i:a,0);
+const names=["A1","A0","D0","D1","D2","D3"];
+names.forEach((name,i)=>{
+  const b=document.createElement("button");
+  b.onclick=()=>show(current^(1<<(5-i)));
+  el("bits").append(b);
+});
+function show(n){
+  current=(n+64)%64;
+  const sample=run.cases[current], address=current>>4;
+  el("case").textContent="Case "+(current+1)+" of 64";
+  [...el("bits").children].forEach((b,i)=>{
+    const bit=(current>>(5-i))&1;
+    b.innerHTML="<small>"+names[i]+"</small>"+bit;
+    b.className=i<2?"address":i===address+2?"picked":"";
+    b.setAttribute("aria-pressed",String(!!bit));
+  });
+  const ok=sample.label===sample.out;
+  el("status").className=ok?"":"miss";
+  el("status").textContent="D"+address+" = "+sample.label+"   ·   Output "+sample.out+"   ·   "+(ok?"Correct":"Miss");
+  el("hops").textContent=sample.path.length+" team"+(sample.path.length===1?"":"s")+" visited";
+  el("path").innerHTML=sample.path.map((hop,i)=>
+    '<div class="team"><b>'+(i?"↓ Team ":"Root team ")+hop.team+'</b></div>'+
+    '<div class="bid"><span>Learner</span><span>Bid</span><span>Target</span></div>'+
+    hop.bids.map(([id,bid,kind,dest])=>'<div class="bid '+(id===hop.winner?"winner":"")+'"><span>L'+id+'</span><span>'+bid.toFixed(4)+'</span><span>'+(kind==="ATOMIC"?"Output ":"Team ")+dest+"</span></div>").join("")
+  ).join("");
+}
+el("next").onclick=()=>show(current+1);
+el("prev").onclick=()=>show(current-1);
+el("deep").onclick=()=>show(deepest);
+show(deepest);
+</script>
+</html>

@@ -1,0 +1,30 @@
+(defpackage :cl-tpg
+  (:use :cl)
+  (:export :evolve :execute-team :team-complexity :*on-visit*))
+
+(in-package :cl-tpg)
+
+(defconstant +num-registers+ 8)
+(defconstant +bid-register+ 0)
+(defconstant +max-team-traversal-depth+ 16)
+(defvar *num-observations* 6)
+(defvar *num-actions* 2)
+
+;; Defaults for these small examples.
+(defparameter *opcodes* '(:add :sub :mul :max :eq :div))
+(defparameter *init-num-learners* 4)
+(defparameter *soft-num-learners* 6)
+(defparameter *max-num-learners* 12)
+(defparameter *init-program-size* 6)
+(defparameter *soft-program-size* 10)
+(defparameter *max-program-size* 24)
+(defparameter *p-add* 0.25)
+(defparameter *p-del* 0.15)
+(defparameter *p-act* 0.45)
+(defparameter *p-swap* 0.1)
+(defparameter *p-mut* 0.9)
+(defparameter *p-add-instr* 0.6)
+(defparameter *p-del-instr* 0.3)
+(defparameter *p-swap-instrs* 0.25)
+(defparameter *p-mut-constant* 0.4)
+(defparameter *p-mut-constant-sign* 0.1)
